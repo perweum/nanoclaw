@@ -62,7 +62,7 @@ Then run `/setup`. Claude Code handles everything: dependencies, authentication,
 - **Web access** - Search and fetch content from the Web
 - **Container isolation** - Agents are sandboxed in Apple Container (macOS) or Docker (macOS/Linux)
 - **Agent Swarms** - Spin up teams of specialized agents that collaborate on complex tasks. Set `TELEGRAM_BOT_POOL` to a comma-separated list of bot tokens; each agent can send as a distinct Telegram persona using `mcp__nanoclaw__send_message` with a `sender` name.
-- **Claw Studio** - Visual blueprint editor for building and deploying bots without writing code. Drag-and-drop nodes for triggers, agents, tools, and outputs. Includes a chat assistant, live status panel, and one-click run/deploy.
+- **[Claw Studio](https://github.com/perweum/claw-studio)** - Visual blueprint editor for building and deploying bots without writing code. Drag-and-drop nodes for triggers, agents, tools, and outputs. Includes a chat assistant, live status panel, and one-click run/deploy.
 - **Optional integrations** - Add Gmail (`/add-gmail`), GitHub (`/add-github`), and more via skills
 
 ## Usage
