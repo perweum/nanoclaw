@@ -1,0 +1,12 @@
+skill: github
+version: 1.0.0
+description: "GitHub integration via gh CLI — agents can list PRs, post reviews, check CI, create issues"
+core_version: 1.2.6
+adds: []
+modifies:
+  - src/container-runner.ts
+structured:
+  env_additions:
+    - GITHUB_TOKEN
+conflicts: []
+depends: []
