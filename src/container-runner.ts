@@ -31,6 +31,80 @@ import { RegisteredGroup } from './types.js';
 const OUTPUT_START_MARKER = '---NANOCLAW_OUTPUT_START---';
 const OUTPUT_END_MARKER = '---NANOCLAW_OUTPUT_END---';
 
+// ── Gmail token refresh ───────────────────────────────────────────────────────
+
+const GMAIL_CRED_PATH = path.join(os.homedir(), '.gmail-mcp', 'credentials.json');
+const GMAIL_KEYS_PATH = path.join(os.homedir(), '.gmail-mcp', 'gcp-oauth.keys.json');
+const GMAIL_REFRESH_BUFFER_MS = 5 * 60 * 1000; // refresh if expiring within 5 min
+
+/**
+ * Refresh the Gmail OAuth access token if it has expired or is about to expire.
+ * Returns null if credentials are valid or Gmail is not configured.
+ * Returns an error message string if the refresh token itself is expired/revoked.
+ */
+async function refreshGmailTokenIfNeeded(): Promise<string | null> {
+  if (!fs.existsSync(GMAIL_CRED_PATH) || !fs.existsSync(GMAIL_KEYS_PATH)) {
+    return null;
+  }
+
+  let creds: Record<string, unknown>;
+  let keys: Record<string, unknown>;
+  try {
+    creds = JSON.parse(fs.readFileSync(GMAIL_CRED_PATH, 'utf8'));
+    keys = JSON.parse(fs.readFileSync(GMAIL_KEYS_PATH, 'utf8'));
+  } catch {
+    return null; // Unreadable credentials — let the MCP handle it
+  }
+
+  const expiryDate = typeof creds.expiry_date === 'number' ? creds.expiry_date : 0;
+  if (Date.now() < expiryDate - GMAIL_REFRESH_BUFFER_MS) {
+    return null; // Token still valid
+  }
+
+  const refreshToken = typeof creds.refresh_token === 'string' ? creds.refresh_token : null;
+  if (!refreshToken) {
+    return 'Gmail credentials have no refresh token — re-authorization needed. Run /add-gmail.';
+  }
+
+  const web = ((keys.web ?? keys.installed ?? {}) as Record<string, string>);
+  const clientId = web.client_id;
+  const clientSecret = web.client_secret;
+  if (!clientId || !clientSecret) {
+    return null; // Malformed keys — let the MCP handle it
+  }
+
+  logger.info('Refreshing Gmail OAuth token before container start');
+
+  try {
+    const resp = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: 'refresh_token',
+      }).toString(),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => resp.statusText);
+      logger.warn({ status: resp.status, error: errText }, 'Gmail token refresh failed');
+      return `Gmail re-authorization needed (refresh failed: HTTP ${resp.status}). Run /add-gmail to re-authorize.`;
+    }
+
+    const result = (await resp.json()) as { access_token: string; expires_in: number };
+    creds.access_token = result.access_token;
+    creds.expiry_date = Date.now() + result.expires_in * 1000;
+    fs.writeFileSync(GMAIL_CRED_PATH, JSON.stringify(creds, null, 2));
+    logger.info('Gmail OAuth token refreshed successfully');
+    return null;
+  } catch (err) {
+    logger.warn({ error: err }, 'Gmail token refresh request failed');
+    return `Gmail token refresh failed: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
 export interface ContainerInput {
   prompt: string;
   sessionId?: string;
@@ -277,6 +351,26 @@ export async function runContainerAgent(
 
   const groupDir = resolveGroupFolderPath(group.folder);
   fs.mkdirSync(groupDir, { recursive: true });
+
+  // Pre-flight: silently refresh Gmail token if expired, abort with user
+  // notification if the refresh token itself is invalid (requires re-auth).
+  const gmailError = await refreshGmailTokenIfNeeded();
+  if (gmailError) {
+    logger.warn({ group: group.name, error: gmailError }, 'Gmail auth failed pre-flight, skipping container');
+    // Write IPC message so the user sees the error instead of a silent timeout
+    const groupIpcDir = resolveGroupIpcPath(group.folder);
+    const messagesDir = path.join(groupIpcDir, 'messages');
+    fs.mkdirSync(messagesDir, { recursive: true });
+    const msgFile = path.join(messagesDir, `${Date.now()}-gmail-auth.json`);
+    fs.writeFileSync(msgFile, JSON.stringify({
+      type: 'message',
+      chatJid: input.chatJid,
+      text: `⚠️ ${group.name}: ${gmailError}`,
+      groupFolder: group.folder,
+      timestamp: new Date().toISOString(),
+    }));
+    return { status: 'error', result: null, error: gmailError };
+  }
 
   const mounts = buildVolumeMounts(group, input.isMain);
   const safeName = group.folder.replace(/[^a-zA-Z0-9-]/g, '-');

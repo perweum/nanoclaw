@@ -108,7 +108,7 @@ Tell the user to test with a real repository they have access to:
 >
 > `@Andy list the open PRs on owner/repo`
 >
-> Replace `owner/repo` with a real repository (e.g. `perweum/blueprint-ui`).
+> Replace `owner/repo` with a real repository (e.g. `perweum/claw-studio`).
 
 Check logs if needed:
 ```bash

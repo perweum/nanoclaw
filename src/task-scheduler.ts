@@ -185,8 +185,10 @@ async function runTask(
       async (streamedOutput: ContainerOutput) => {
         if (streamedOutput.result) {
           result = streamedOutput.result;
-          // Forward result to user (sendMessage handles formatting)
-          await deps.sendMessage(task.chat_jid, streamedOutput.result);
+          // Forward result to user. For scheduled groups, chatJid has no direct channel —
+          // route to outputJid if set, otherwise fall back to chatJid.
+          const outputJid = group.containerConfig?.outputJid ?? task.chat_jid;
+          await deps.sendMessage(outputJid, streamedOutput.result);
           scheduleClose();
         }
         if (streamedOutput.status === 'success') {

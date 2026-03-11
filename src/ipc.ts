@@ -87,15 +87,19 @@ export function startIpcWatcher(deps: IpcDeps): void {
                   (targetGroup && targetGroup.folder === sourceGroup) ||
                   taskJids.has(data.chatJid)
                 ) {
-                  if (data.sender && data.chatJid.startsWith('tg:')) {
+                  // For scheduled groups (e.g. "scheduled:coding_coder"), chatJid has no
+                  // direct channel. Route to the group's outputJid instead.
+                  const routeJid: string =
+                    targetGroup?.containerConfig?.outputJid ?? data.chatJid;
+                  if (data.sender && routeJid.startsWith('tg:')) {
                     await sendPoolMessage(
-                      data.chatJid,
+                      routeJid,
                       data.text,
                       data.sender,
                       sourceGroup,
                     );
                   } else {
-                    await deps.sendMessage(data.chatJid, data.text);
+                    await deps.sendMessage(routeJid, data.text);
                   }
                   logger.info(
                     { chatJid: data.chatJid, sourceGroup },

@@ -30,6 +30,7 @@ export interface AllowedRoot {
 export interface ContainerConfig {
   additionalMounts?: AdditionalMount[];
   timeout?: number; // Default: 300000 (5 minutes)
+  outputJid?: string; // Where to send messages for scheduled/sub-bot groups
 }
 
 export interface RegisteredGroup {

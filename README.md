@@ -141,6 +141,28 @@ Key files:
 - `src/db.ts` - SQLite operations (messages, groups, sessions, state)
 - `groups/*/CLAUDE.md` - Per-group memory
 
+## Bot Swarms
+
+A bot swarm is a group of agents that collaborate in a pipeline — for example, a Coordinator that delegates tasks to a Coder and a Reviewer. Swarms are designed visually in [Claw Studio](https://github.com/perweum/claw-studio) and deployed as interconnected NanoClaw groups.
+
+**How it works:**
+- Each agent in the swarm is a registered NanoClaw group with its own `CLAUDE.md` and container
+- Agents communicate via IPC — one agent triggers the next using the `schedule_task` MCP tool
+- Each sub-agent has an `outputJid` in its `container_config` so messages are routed to the right channel (e.g. Slack) even though the group itself has no direct messaging channel
+
+**Required setup for writable sub-bots (e.g. a Coder agent):**
+1. Add the repo paths to `~/.config/nanoclaw/mount-allowlist.json` under `allowedRoots`
+2. Set `nonMainReadOnly: false` if sub-bots need write access to their mounts
+3. Ensure shared workspace folders exist on the host (e.g. `groups/coding_shared/`)
+
+**Pre-flight validator:**
+```bash
+npm run validate-swarm                # check all groups with blueprints
+npm run validate-swarm slack_main     # check one swarm and its sub-bots
+```
+
+Checks: folder existence, CLAUDE.md, DB registration, outputJid set, all mounts exist and are within the allowlist, handoff targets valid.
+
 ## FAQ
 
 **Why Docker?**
